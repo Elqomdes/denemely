@@ -77,6 +77,8 @@ model Student {
   normalizedAd   String
   ogrenciNo      String?
   sinif          String?
+  /// Veli cep telefonu, 5XXXXXXXXX (basinda 0 yok)
+  veliTelefon    String?
   aktif          Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

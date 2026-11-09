@@ -2,12 +2,19 @@
 
 import { useActionState } from "react";
 import { ogrenciGuncelle, type OgrenciFormDurumu } from "@/app/panel/ogrenciler/actions";
+import { telefonuGoster } from "@/lib/telefon";
 
 export function OgrenciDuzenleFormu({
   ogrenci,
   siniflar,
 }: {
-  ogrenci: { id: string; adSoyad: string; sinif: string | null; ogrenciNo: string | null };
+  ogrenci: {
+    id: string;
+    adSoyad: string;
+    sinif: string | null;
+    ogrenciNo: string | null;
+    veliTelefon: string | null;
+  };
   siniflar: string[];
 }) {
   const [durum, formAction, bekliyor] = useActionState<OgrenciFormDurumu, FormData>(
@@ -54,24 +61,42 @@ export function OgrenciDuzenleFormu({
         </div>
       </div>
 
-      <div className="max-w-xs">
-        <label htmlFor="sinif" className="alan-etiketi">
-          Sınıf
-        </label>
-        <input
-          id="sinif"
-          name="sinif"
-          type="text"
-          list="sinif-listesi"
-          maxLength={30}
-          defaultValue={ogrenci.sinif ?? ""}
-          className="alan"
-        />
-        <datalist id="sinif-listesi">
-          {siniflar.map((sinif) => (
-            <option key={sinif} value={sinif} />
-          ))}
-        </datalist>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="max-w-xs sm:max-w-none">
+          <label htmlFor="sinif" className="alan-etiketi">
+            Sınıf
+          </label>
+          <input
+            id="sinif"
+            name="sinif"
+            type="text"
+            list="sinif-listesi"
+            maxLength={30}
+            defaultValue={ogrenci.sinif ?? ""}
+            className="alan"
+          />
+          <datalist id="sinif-listesi">
+            {siniflar.map((sinif) => (
+              <option key={sinif} value={sinif} />
+            ))}
+          </datalist>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="veliTelefon" className="alan-etiketi">
+            Veli telefonu
+          </label>
+          <input
+            id="veliTelefon"
+            name="veliTelefon"
+            type="tel"
+            inputMode="tel"
+            maxLength={20}
+            defaultValue={telefonuGoster(ogrenci.veliTelefon)}
+            placeholder="05XX XXX XX XX"
+            className="alan"
+          />
+          <p className="alan-ipucu">WhatsApp ile karne göndermek için cep numarası.</p>
+        </div>
       </div>
 
       {durum.hata ? (

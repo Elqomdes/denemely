@@ -1,8 +1,37 @@
 import { randomBytes } from "node:crypto";
 import { grupSiraNo } from "@/lib/analiz";
 import { prisma } from "@/lib/db";
-import { dersSiraNo, kanonikDersAdi, tekDenemeDersleri } from "@/lib/ders/kanonik";
-import { resolveDersGrubu } from "@/lib/pdf/parseUtils";
+import { tekDenemeDersleri } from "@/lib/ders/kanonik";
+import { parseSinavTuru } from "@/lib/sinav";
+import { kazanimlariDurumaAyir } from "@/lib/veli/kazanimDurumu";
+
+export type VeliNetNoktasi = {
+  examId: string;
+  ad: string;
+  tarih: Date;
+  toplamNet: number;
+  buDeneme: boolean;
+};
+
+type KarneKaydi = {
+  studentId: string;
+  examId: string;
+  institutionId: string;
+  student: {
+    adSoyad: string;
+    sinif: string | null;
+    ogrenciNo: string | null;
+    aktif: boolean;
+    institutionId: string;
+  };
+  exam: {
+    ad: string;
+    tarih: Date;
+    sinavTuru: string;
+    institutionId: string;
+    institution: { ad: string; aktif: boolean };
+  };
+};
 
 export async function veliKarnesiOlustur(kurumId: string, studentId: string, examId: string) {
   const sonuc = await prisma.examResult.findFirst({
@@ -32,6 +61,96 @@ export async function veliKarnesiOlustur(kurumId: string, studentId: string, exa
     select: { token: true },
   });
   return kayit.token;
+}
+
+async function karneGovdesiniKur(kayit: KarneKaydi) {
+  const [sonuc, gecmis] = await Promise.all([
+    prisma.examResult.findUnique({
+      where: { examId_studentId: { examId: kayit.examId, studentId: kayit.studentId } },
+      select: {
+        puan: true,
+        yuzdelikDilim: true,
+        toplamDogru: true,
+        toplamYanlis: true,
+        toplamBos: true,
+        toplamNet: true,
+        genelSira: true,
+        dersler: {
+          select: {
+            dersAdi: true,
+            dersGrubu: true,
+            isGrup: true,
+            soru: true,
+            dogru: true,
+            yanlis: true,
+            bos: true,
+            net: true,
+            basariYuzde: true,
+            sinifOrt: true,
+            kurumOrt: true,
+          },
+        },
+        kazanimlar: {
+          select: {
+            dersAdi: true,
+            dersGrubu: true,
+            kazanim: true,
+            soru: true,
+            dogru: true,
+            yanlis: true,
+          },
+        },
+      },
+    }),
+    prisma.examResult.findMany({
+      where: {
+        studentId: kayit.studentId,
+        exam: { institutionId: kayit.institutionId },
+      },
+      orderBy: { exam: { tarih: "asc" } },
+      select: {
+        examId: true,
+        toplamNet: true,
+        exam: { select: { ad: true, tarih: true, sinavTuru: true } },
+      },
+    }),
+  ]);
+  if (!sonuc) return null;
+
+  const gruplar = sonuc.dersler
+    .filter((ders) => ders.isGrup)
+    .sort((a, b) => grupSiraNo(a.dersGrubu) - grupSiraNo(b.dersGrubu));
+  const dersler = tekDenemeDersleri(sonuc.dersler);
+
+  const tyt: VeliNetNoktasi[] = [];
+  const ayt: VeliNetNoktasi[] = [];
+  for (const satir of gecmis) {
+    const oge: VeliNetNoktasi = {
+      examId: satir.examId,
+      ad: satir.exam.ad,
+      tarih: satir.exam.tarih,
+      toplamNet: satir.toplamNet,
+      buDeneme: satir.examId === kayit.examId,
+    };
+    if (parseSinavTuru(satir.exam.sinavTuru) === "AYT") ayt.push(oge);
+    else tyt.push(oge);
+  }
+
+  return {
+    kurumAd: kayit.exam.institution.ad,
+    ogrenci: kayit.student,
+    sinav: {
+      id: kayit.examId,
+      ad: kayit.exam.ad,
+      tarih: kayit.exam.tarih,
+      sinavTuru: kayit.exam.sinavTuru,
+    },
+    sonuc,
+    gruplar,
+    dersler,
+    kazanimlar: kazanimlariDurumaAyir(sonuc.kazanimlar),
+    netGecmisi: { tyt, ayt },
+  };
 }
 
 export async function veliKarnesiOku(token: string) {
@@ -64,98 +183,5 @@ export async function veliKarnesiOku(token: string) {
     return null;
   }
 
-  const sonuc = await prisma.examResult.findUnique({
-    where: { examId_studentId: { examId: kayit.examId, studentId: kayit.studentId } },
-    select: {
-      puan: true,
-      yuzdelikDilim: true,
-      toplamSoru: true,
-      toplamDogru: true,
-      toplamYanlis: true,
-      toplamBos: true,
-      toplamNet: true,
-      genelSira: true,
-      dersler: {
-        select: {
-          dersAdi: true,
-          dersGrubu: true,
-          isGrup: true,
-          soru: true,
-          dogru: true,
-          yanlis: true,
-          bos: true,
-          net: true,
-          basariYuzde: true,
-          sinifOrt: true,
-          kurumOrt: true,
-        },
-      },
-      kazanimlar: {
-        select: {
-          dersAdi: true,
-          dersGrubu: true,
-          kazanim: true,
-          soru: true,
-          dogru: true,
-          yanlis: true,
-          basariYuzde: true,
-        },
-      },
-    },
-  });
-  if (!sonuc) return null;
-
-  const gruplar = sonuc.dersler
-    .filter((ders) => ders.isGrup)
-    .sort((a, b) => grupSiraNo(a.dersGrubu) - grupSiraNo(b.dersGrubu));
-  const dersler = tekDenemeDersleri(sonuc.dersler);
-
-  return {
-    kurumAd: kayit.exam.institution.ad,
-    ogrenci: kayit.student,
-    sinav: { ad: kayit.exam.ad, tarih: kayit.exam.tarih, sinavTuru: kayit.exam.sinavTuru },
-    sonuc,
-    gruplar,
-    dersler,
-    kazanimGruplari: kazanimlariDerslereAyir(
-      sonuc.kazanimlar.flatMap((satir) => {
-        const dersAdi = kanonikDersAdi(satir.dersAdi);
-        if (!dersAdi) return [];
-        return [{ ...satir, dersAdi, dersGrubu: resolveDersGrubu(dersAdi) }];
-      }),
-    ),
-  };
-}
-
-function kazanimlariDerslereAyir<
-  T extends {
-    dersAdi: string;
-    dersGrubu: string;
-    kazanim: string;
-    soru: number;
-    basariYuzde: number | null;
-  },
->(satirlar: T[]) {
-  const harita = new Map<string, { dersAdi: string; dersGrubu: string; satirlar: T[] }>();
-  for (const satir of satirlar) {
-    const anahtar = `${satir.dersGrubu}\0${satir.dersAdi}`;
-    const mevcut = harita.get(anahtar);
-    if (mevcut) mevcut.satirlar.push(satir);
-    else harita.set(anahtar, { dersAdi: satir.dersAdi, dersGrubu: satir.dersGrubu, satirlar: [satir] });
-  }
-
-  return [...harita.values()]
-    .map((grup) => ({
-      ...grup,
-      satirlar: [...grup.satirlar].sort(
-        (a, b) =>
-          (a.basariYuzde ?? 0) - (b.basariYuzde ?? 0) ||
-          b.soru - a.soru ||
-          a.kazanim.localeCompare(b.kazanim, "tr"),
-      ),
-    }))
-    .sort(
-      (a, b) =>
-        dersSiraNo(a.dersAdi) - dersSiraNo(b.dersAdi) || a.dersAdi.localeCompare(b.dersAdi, "tr"),
-    );
+  return karneGovdesiniKur(kayit);
 }

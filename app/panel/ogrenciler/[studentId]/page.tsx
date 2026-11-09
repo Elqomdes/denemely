@@ -14,23 +14,25 @@ import {
   kazanimlariEslestir,
   ogrenciAnalizi,
 } from "@/lib/analiz";
-import { dersSiraNo, tekDenemeDersleri } from "@/lib/ders/kanonik";
 import { kurumOturumuGerekli } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db";
+import { dersSiraNo, tekDenemeDersleri } from "@/lib/ders/kanonik";
 import { basariArkaPlani, kisaTarih, net, puan, tamSayi, yuzde } from "@/lib/format";
 import { mevcutGrupSirasi, parseSinavTuru, sinavQuery } from "@/lib/sinav";
 import { SinavTuruSecici } from "@/components/SinavTuruSecici";
 
 export async function generateMetadata({
   params,
-  searchParams,
 }: {
   params: Promise<{ studentId: string }>;
-  searchParams: Promise<{ sinav?: string }>;
 }) {
-  const [{ studentId }, { sinav }] = await Promise.all([params, searchParams]);
+  const { studentId } = await params;
   const { kurum } = await kurumOturumuGerekli();
-  const analiz = await ogrenciAnalizi(studentId, kurum.id, parseSinavTuru(sinav));
-  return { title: analiz?.ogrenci.adSoyad ?? "Öğrenci" };
+  const ogrenci = await prisma.student.findFirst({
+    where: { id: studentId, institutionId: kurum.id },
+    select: { adSoyad: true },
+  });
+  return { title: ogrenci?.adSoyad ?? "Öğrenci" };
 }
 
 export default async function OgrenciDetaySayfasi({

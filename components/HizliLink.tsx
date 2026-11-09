@@ -6,8 +6,8 @@ import type { ComponentProps } from "react";
 
 type LinkOzellikleri = ComponentProps<typeof Link>;
 
-/** Gelistirme sunucusunda Next baglanti onyuklemeyi kapatiyor. Imlec gelince sayfa istenir. */
-export function HizliLink({ href, prefetch = true, onMouseEnter, onFocus, ...props }: LinkOzellikleri) {
+/** Görünür listedeki onlarca linki birden indirmez; imleç gelince o sayfa istenir. */
+export function HizliLink({ href, prefetch = false, onMouseEnter, onFocus, ...props }: LinkOzellikleri) {
   const router = useRouter();
 
   const hazirla = () => {

@@ -1,5 +1,8 @@
+import { NetGelisimCizgisi } from "@/components/grafikler/NetGelisimCizgisi";
 import { grupKisaAdi } from "@/lib/analiz";
 import { kisaTarih, net, puan, tamSayi, tarih, yuzde } from "@/lib/format";
+import type { VeliNetNoktasi } from "@/lib/veli/karne";
+import type { VeliKazanimListeleri, VeliKazanimSatiri } from "@/lib/veli/kazanimDurumu";
 
 type DersSatir = {
   dersAdi: string;
@@ -12,18 +15,6 @@ type DersSatir = {
   basariYuzde: number | null;
   sinifOrt?: number | null;
   kurumOrt?: number | null;
-};
-
-type KazanimGrup = {
-  dersAdi: string;
-  dersGrubu: string;
-  satirlar: Array<{
-    kazanim: string;
-    soru: number;
-    dogru: number;
-    yanlis: number;
-    basariYuzde: number | null;
-  }>;
 };
 
 function basariTon(deger: number | null | undefined) {
@@ -76,6 +67,20 @@ function BasariHucre({ deger }: { deger: number | null }) {
   );
 }
 
+function kazanimOzeti(satir: VeliKazanimSatiri) {
+  if (satir.durum === "yanlis") {
+    const parcalar = [`${tamSayi(satir.dogru)}D`, `${tamSayi(satir.yanlis)}Y`];
+    if (satir.bos > 0) parcalar.push(`${tamSayi(satir.bos)}B`);
+    return parcalar.join(" / ");
+  }
+  if (satir.durum === "bos") {
+    return satir.dogru > 0
+      ? `${tamSayi(satir.dogru)}D · ${tamSayi(satir.bos)} boş`
+      : `${tamSayi(satir.bos)} boş`;
+  }
+  return null;
+}
+
 export function VeliKarnesiBaski({
   kurumAd,
   ogrenci,
@@ -83,7 +88,8 @@ export function VeliKarnesiBaski({
   sonuc,
   gruplar,
   dersler,
-  kazanimGruplari,
+  kazanimlar,
+  netGecmisi,
 }: {
   kurumAd: string;
   ogrenci: { adSoyad: string; sinif: string | null; ogrenciNo: string | null };
@@ -99,7 +105,8 @@ export function VeliKarnesiBaski({
   };
   gruplar: DersSatir[];
   dersler: DersSatir[];
-  kazanimGruplari: KazanimGrup[];
+  kazanimlar: VeliKazanimListeleri;
+  netGecmisi: { tyt: VeliNetNoktasi[]; ayt: VeliNetNoktasi[] };
 }) {
   const kimlik = [
     ogrenci.sinif,
@@ -116,6 +123,8 @@ export function VeliKarnesiBaski({
       : sonuc.genelSira
         ? tamSayi(sonuc.genelSira)
         : "—";
+  const kazanimVar =
+    kazanimlar.dogru.length + kazanimlar.yanlis.length + kazanimlar.bos.length > 0;
 
   return (
     <article className="baski ekran-disi">
@@ -168,6 +177,27 @@ export function VeliKarnesiBaski({
         </div>
       </dl>
 
+      <section className="baski-bolum">
+        <h2>Net gelişimi</h2>
+        <p className="baski-not">Koyu nokta bu karnedeki denemedir.</p>
+        <div className="baski-net-grafikler">
+          <div>
+            <NetGelisimCizgisi
+              denemeler={netGecmisi.tyt}
+              baslik="TYT"
+              bosYazi="Henüz TYT denemesi yok."
+            />
+          </div>
+          <div>
+            <NetGelisimCizgisi
+              denemeler={netGecmisi.ayt}
+              baslik="AYT"
+              bosYazi="Henüz AYT denemesi yok."
+            />
+          </div>
+        </div>
+      </section>
+
       {gruplar.length > 0 ? (
         <section className="baski-bolum">
           <h2>Bölümler</h2>
@@ -182,56 +212,77 @@ export function VeliKarnesiBaski({
         </section>
       ) : null}
 
-      {kazanimGruplari.length > 0 ? (
+      {kazanimVar ? (
         <section className="baski-bolum">
-          <h2>Kazanımlar</h2>
-          <p className="baski-not">Başarıya göre sıralı. Önce zayıf konular.</p>
-          <div className={`baski-kazanimlar${kazanimGruplari.length === 1 ? " baski-kazanimlar-tek" : ""}`}>
-            {kazanimGruplari.map((grup) => (
-              <section key={`${grup.dersGrubu}-${grup.dersAdi}`} className="baski-kazanim-grup">
-                <h3>
-                  {grup.dersAdi}
-                  {grup.dersAdi !== grupKisaAdi(grup.dersGrubu) ? (
-                    <span> {grupKisaAdi(grup.dersGrubu)}</span>
-                  ) : null}
-                </h3>
-                <table className="baski-tablo">
-                  <thead>
-                    <tr>
-                      <th>Kazanım</th>
-                      <th className="sayi">S</th>
-                      <th className="sayi">D</th>
-                      <th className="sayi">Y</th>
-                      <th className="sayi">Başarı</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {grup.satirlar.map((satir) => (
-                      <tr key={satir.kazanim}>
-                        <td>{satir.kazanim}</td>
-                        <td className="sayi">{tamSayi(satir.soru)}</td>
-                        <td className="sayi baski-d">{tamSayi(satir.dogru)}</td>
-                        <td className="sayi baski-y">{tamSayi(satir.yanlis)}</td>
-                        <td className="sayi">
-                          <BasariHucre deger={satir.basariYuzde} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-            ))}
+          <h2>Bu denemenin kazanımları</h2>
+          <p className="baski-not">Bu denemede doğru, yanlış ve boş bıraktığı kazanımlar.</p>
+          <div className="baski-kazanim-listeler">
+            <KazanimListe
+              baslik="Doğru"
+              satirlar={kazanimlar.dogru}
+              bosYazi="Tam doğru kazanım yok."
+              ton="dogru"
+            />
+            <KazanimListe
+              baslik="Yanlış"
+              satirlar={kazanimlar.yanlis}
+              bosYazi="Yanlış kazanım yok."
+              ton="yanlis"
+            />
+            <KazanimListe
+              baslik="Boş"
+              satirlar={kazanimlar.bos}
+              bosYazi="Boş kazanım yok."
+              ton="bos"
+            />
           </div>
         </section>
       ) : null}
 
       <footer className="baski-alt">
         <p>
-          Bu belge yalnızca {ogrenci.adSoyad} adlı öğrencinin {sinav.ad} sonucunu gösterir.
+          Bu belge yalnızca {ogrenci.adSoyad} adlı öğrencinin sonuçlarını gösterir. Grafikte aynı
+          öğrencinin önceki TYT ve AYT netleri de vardır.
         </p>
         <p>Hedefly Eğitim Teknolojileri</p>
       </footer>
     </article>
+  );
+}
+
+function KazanimListe({
+  baslik,
+  satirlar,
+  bosYazi,
+  ton,
+}: {
+  baslik: string;
+  satirlar: VeliKazanimSatiri[];
+  bosYazi: string;
+  ton: "dogru" | "yanlis" | "bos";
+}) {
+  return (
+    <section className={`baski-kazanim-liste baski-kazanim-liste-${ton}`}>
+      <h3>{baslik}</h3>
+      {satirlar.length === 0 ? (
+        <p className="baski-not">{bosYazi}</p>
+      ) : (
+        <ul>
+          {satirlar.map((satir) => {
+            const ozet = kazanimOzeti(satir);
+            return (
+              <li key={`${satir.dersGrubu}-${satir.dersAdi}-${satir.kazanim}`}>
+                <span className="baski-kazanim-ad">{satir.kazanim}</span>
+                <span className="baski-kazanim-ders">
+                  {satir.dersAdi}
+                  {ozet ? ` · ${ozet}` : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
       static: 600,
     },
     serverActions: {
-      // Bir denemede 30+ ogrencinin PDF'i yuklenebiliyor.
+      // Bir denemede 30+ ogrencinin sonucu yuklenebiliyor.
       bodySizeLimit: "25mb",
       allowedOrigins: ["denemely.vercel.app", "*.vercel.app"],
     },

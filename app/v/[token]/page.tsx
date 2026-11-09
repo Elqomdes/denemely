@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { NetGelisimCizgisi } from "@/components/grafikler/NetGelisimCizgisi";
 import { DaireGrafik } from "@/components/grafikler/istemci";
 import { GRAFIK_RENKLERI } from "@/components/grafikler/renkler";
 import { Kart } from "@/components/Kutu";
@@ -9,6 +10,7 @@ import { YazdirButonu } from "@/components/YazdirButonu";
 import { grupKisaAdi } from "@/lib/analiz";
 import { basariArkaPlani, net, puan, tamSayi, tarih, yuzde } from "@/lib/format";
 import { veliKarnesiOku } from "@/lib/veli/karne";
+import type { VeliKazanimSatiri } from "@/lib/veli/kazanimDurumu";
 
 export const metadata: Metadata = {
   title: "Veli karnesi",
@@ -27,7 +29,7 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
   const karne = await veliKarnesiOku(token);
   if (!karne) notFound();
 
-  const { ogrenci, sinav, sonuc, gruplar, dersler, kazanimGruplari, kurumAd } = karne;
+  const { ogrenci, sinav, sonuc, gruplar, dersler, kazanimlar, netGecmisi, kurumAd } = karne;
   const cevapDilimleri = [
     { ad: "Doğru", deger: sonuc.toplamDogru, renk: GRAFIK_RENKLERI.yesil },
     { ad: "Yanlış", deger: sonuc.toplamYanlis, renk: GRAFIK_RENKLERI.kirmizi },
@@ -39,6 +41,8 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
     renk: BOLUM_RENKLERI[grup.dersGrubu] ?? GRAFIK_RENKLERI.gri,
     not: `net ${net(grup.net)}`,
   }));
+  const kazanimVar =
+    kazanimlar.dogru.length + kazanimlar.yanlis.length + kazanimlar.bos.length > 0;
 
   return (
     <div className="min-h-screen bg-zemin">
@@ -64,7 +68,10 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
           <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Olcut etiket="Net" deger={net(sonuc.toplamNet)} />
             <Olcut etiket="Puan" deger={puan(sonuc.puan)} />
-            <Olcut etiket="Doğru / Yanlış / Boş" deger={`${tamSayi(sonuc.toplamDogru)} / ${tamSayi(sonuc.toplamYanlis)} / ${tamSayi(sonuc.toplamBos)}`} />
+            <Olcut
+              etiket="Doğru / Yanlış / Boş"
+              deger={`${tamSayi(sonuc.toplamDogru)} / ${tamSayi(sonuc.toplamYanlis)} / ${tamSayi(sonuc.toplamBos)}`}
+            />
             <Olcut
               etiket={sonuc.yuzdelikDilim !== null ? "Yüzdelik dilim" : "Genel sıra"}
               deger={
@@ -77,6 +84,19 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
             />
           </dl>
         </section>
+
+        <Kart baslik="TYT netleri" aciklama="Önceki denemeler. Koyu nokta bu karnedeki deneme.">
+          <NetGelisimCizgisi
+            denemeler={netGecmisi.tyt}
+            bosYazi="Henüz TYT denemesi yok."
+          />
+        </Kart>
+        <Kart baslik="AYT netleri" aciklama="Önceki denemeler. Koyu nokta bu karnedeki deneme.">
+          <NetGelisimCizgisi
+            denemeler={netGecmisi.ayt}
+            bosYazi="Henüz AYT denemesi yok."
+          />
+        </Kart>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Kart baslik="Cevap dağılımı">
@@ -121,50 +141,36 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
           />
         </Kart>
 
-        {kazanimGruplari.map((grup) => (
-          <Kart
-            key={`${grup.dersGrubu}-${grup.dersAdi}`}
-            baslik={grup.dersAdi}
-            aciklama={grup.dersAdi === grupKisaAdi(grup.dersGrubu) ? undefined : grupKisaAdi(grup.dersGrubu)}
-          >
-            <div className="overflow-x-auto">
-              <table className="tablo">
-                <thead>
-                  <tr>
-                    <th>Kazanım</th>
-                    <th className="sayi">Soru</th>
-                    <th className="sayi">D</th>
-                    <th className="sayi">Y</th>
-                    <th className="sayi">Başarı</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {grup.satirlar.map((kazanim) => (
-                    <tr key={kazanim.kazanim}>
-                      <td className="text-[13.5px] text-slate-900">{kazanim.kazanim}</td>
-                      <td className="sayi text-slate-500">{tamSayi(kazanim.soru)}</td>
-                      <td className="sayi text-emerald-700">{tamSayi(kazanim.dogru)}</td>
-                      <td className="sayi text-rose-700">{tamSayi(kazanim.yanlis)}</td>
-                      <td className="sayi">
-                        <span
-                          className={`tabular border px-1.5 py-px text-[13px] ${basariArkaPlani(
-                            kazanim.basariYuzde,
-                          )}`}
-                        >
-                          {yuzde(kazanim.basariYuzde)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Kart>
-        ))}
+        {kazanimVar ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <KazanimKolonu
+              baslik="Doğru"
+              aciklama="Bu denemede tüm soruları doğru."
+              satirlar={kazanimlar.dogru}
+              bosYazi="Tam doğru kazanım yok."
+              renk="emerald"
+            />
+            <KazanimKolonu
+              baslik="Yanlış"
+              aciklama="En az bir soruyu yanlış işaretledi."
+              satirlar={kazanimlar.yanlis}
+              bosYazi="Yanlış kazanım yok."
+              renk="rose"
+            />
+            <KazanimKolonu
+              baslik="Boş"
+              aciklama="Yanlışı yok, boş bıraktığı soru var."
+              satirlar={kazanimlar.bos}
+              bosYazi="Boş kazanım yok."
+              renk="sky"
+            />
+          </div>
+        ) : null}
 
         <p className="text-[13px] leading-relaxed text-slate-500">
-          Bu sayfa yalnızca {ogrenci.adSoyad} adlı öğrencinin {sinav.ad} sonucunu gösterir. Başka bir
-          öğrencinin veya denemenin bilgisi bu bağlantıda yoktur.
+          Bu sayfa yalnızca {ogrenci.adSoyad} adlı öğrencinin sonuçlarını gösterir. Grafikte aynı
+          öğrencinin önceki TYT ve AYT netleri de vardır; başka öğrencinin bilgisi bu bağlantıda
+          yoktur.
         </p>
         <HedeflyImza />
       </main>
@@ -176,9 +182,67 @@ export default async function VeliKarneSayfasi({ params }: { params: Promise<{ t
         sonuc={sonuc}
         gruplar={gruplar}
         dersler={dersler}
-        kazanimGruplari={kazanimGruplari}
+        kazanimlar={kazanimlar}
+        netGecmisi={netGecmisi}
       />
     </div>
+  );
+}
+
+function kazanimOzeti(satir: VeliKazanimSatiri) {
+  if (satir.durum === "yanlis") {
+    const parcalar = [`${tamSayi(satir.dogru)}D`, `${tamSayi(satir.yanlis)}Y`];
+    if (satir.bos > 0) parcalar.push(`${tamSayi(satir.bos)}B`);
+    return parcalar.join(" / ");
+  }
+  if (satir.durum === "bos") {
+    return satir.dogru > 0
+      ? `${tamSayi(satir.dogru)}D · ${tamSayi(satir.bos)} boş`
+      : `${tamSayi(satir.bos)} boş`;
+  }
+  return null;
+}
+
+function KazanimKolonu({
+  baslik,
+  aciklama,
+  satirlar,
+  bosYazi,
+  renk,
+}: {
+  baslik: string;
+  aciklama: string;
+  satirlar: VeliKazanimSatiri[];
+  bosYazi: string;
+  renk: "emerald" | "rose" | "sky";
+}) {
+  const kutu = {
+    emerald: "border-emerald-200 bg-emerald-50",
+    rose: "border-rose-200 bg-rose-50",
+    sky: "border-sky-200 bg-sky-50",
+  }[renk];
+
+  return (
+    <Kart baslik={baslik} aciklama={aciklama} className={kutu}>
+      {satirlar.length === 0 ? (
+        <p className="text-[13px] text-slate-600">{bosYazi}</p>
+      ) : (
+        <ul className="divide-y divide-black/5">
+          {satirlar.map((satir) => {
+            const ozet = kazanimOzeti(satir);
+            return (
+              <li key={`${satir.dersGrubu}-${satir.dersAdi}-${satir.kazanim}`} className="py-1.5">
+                <p className="text-[13.5px] font-medium text-slate-950">{satir.kazanim}</p>
+                <p className="mt-0.5 text-[12px] text-slate-500">
+                  {satir.dersAdi}
+                  {ozet ? <span className="tabular"> · {ozet}</span> : null}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Kart>
   );
 }
 

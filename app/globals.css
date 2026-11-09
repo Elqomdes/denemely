@@ -477,32 +477,82 @@
   vertical-align: middle;
 }
 
-.baski-kazanimlar {
+.baski-net-grafikler {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
-}
-
-.baski-kazanimlar-tek {
   grid-template-columns: 1fr;
+  gap: 14px;
 }
 
-.baski-kazanim-grup {
+.baski-net-grafikler > div {
   break-inside: avoid;
 }
 
-.baski-kazanim-grup h3 {
-  margin: 0 0 4px;
+.baski-net-grafikler svg {
+  min-height: 220px;
+}
+
+.baski-kazanim-listeler {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.baski-kazanim-liste {
+  break-inside: avoid;
+  padding: 8px 10px;
+  border: 1px solid #e4e7ef;
+  border-radius: 6px;
+}
+
+.baski-kazanim-liste-dogru {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.baski-kazanim-liste-yanlis {
+  border-color: #fecaca;
+  background: #fff1f2;
+}
+
+.baski-kazanim-liste-bos {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+}
+
+.baski-kazanim-liste h3 {
+  margin: 0 0 6px;
   font-size: 9.5pt;
   font-weight: 600;
   color: #0f172a;
 }
 
-.baski-kazanim-grup h3 span {
-  margin-left: 6px;
-  font-size: 7.5pt;
-  font-weight: 500;
-  color: #94a3b8;
+.baski-kazanim-liste ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.baski-kazanim-liste li {
+  padding: 4px 0;
+  border-bottom: 1px solid rgb(15 23 42 / 0.06);
+}
+
+.baski-kazanim-liste li:last-child {
+  border-bottom: none;
+}
+
+.baski-kazanim-ad {
+  display: block;
+  font-size: 8.4pt;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.baski-kazanim-ders {
+  display: block;
+  margin-top: 1px;
+  font-size: 7.4pt;
+  color: #64748b;
 }
 
 .baski-alt {

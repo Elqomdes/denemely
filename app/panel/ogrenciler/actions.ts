@@ -10,6 +10,7 @@ import {
   ogrencileriBirlestir as ogrencileriBirlestirIslemi,
 } from "@/lib/ogrenci/islemler";
 import { adSirasiTaraVeBirlestir } from "@/lib/ogrenci/siraTaramasi";
+import { telefonuCoz } from "@/lib/telefon";
 import { veliKarnesiOlustur } from "@/lib/veli/karne";
 
 export interface OgrenciFormDurumu {
@@ -29,6 +30,7 @@ function panelYollariniYenile(institutionId: string) {
   revalidatePath("/panel/ogrenciler");
   revalidatePath("/panel/ogrenciler/birlestir");
   revalidatePath("/panel/denemeler");
+  revalidatePath("/panel/veliler");
 }
 
 export async function ogrenciGuncelle(
@@ -41,8 +43,10 @@ export async function ogrenciGuncelle(
   const adSoyad = String(formData.get("adSoyad") ?? "").trim().replace(/\s+/g, " ");
   const sinif = String(formData.get("sinif") ?? "").trim();
   const ogrenciNo = String(formData.get("ogrenciNo") ?? "").trim();
+  const telefon = telefonuCoz(String(formData.get("veliTelefon") ?? ""));
 
   if (adSoyad.length < 3) return { hata: "Ad soyad en az 3 karakter olmalı." };
+  if (telefon.hata) return { hata: telefon.hata };
 
   const sonuc = await ogrenciGuncelleIslemi({
     institutionId: kurum.id,
@@ -50,6 +54,7 @@ export async function ogrenciGuncelle(
     adSoyad,
     sinif: sinif || null,
     ogrenciNo: ogrenciNo || null,
+    veliTelefon: telefon.telefon,
   });
 
   if (sonuc.cakisanId) {

@@ -20,6 +20,12 @@ const MENU = [
     onEk: "/panel/ogrenciler",
     ikon: "ogrenci" as const,
   },
+  {
+    baslik: "Veliler",
+    yol: "/panel/veliler",
+    onEk: "/panel/veliler",
+    ikon: "ogrenci" as const,
+  },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {

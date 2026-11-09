@@ -14,7 +14,7 @@ export const birlestirmeAdaylari = cache((institutionId: string): Promise<Birles
   kurumSorgusu(["birlestirme-adaylari", institutionId], institutionId, async () => {
   const [ogrenciler, yoksaymalar] = await Promise.all([
     prisma.student.findMany({
-      where: { institutionId },
+      where: { institutionId, aktif: true },
       select: {
         id: true,
         adSoyad: true,
@@ -103,6 +103,7 @@ export async function ogrencileriBirlestir({
         adSoyad: true,
         sinif: true,
         ogrenciNo: true,
+        veliTelefon: true,
         sonuclar: { select: { id: true, examId: true } },
       },
     }),
@@ -113,6 +114,7 @@ export async function ogrencileriBirlestir({
         adSoyad: true,
         sinif: true,
         ogrenciNo: true,
+        veliTelefon: true,
         sonuclar: { select: { id: true, examId: true } },
       },
     }),
@@ -165,6 +167,7 @@ export async function ogrencileriBirlestir({
         normalizedAd: yeniNormalizedAd,
         sinif: hedef.sinif ?? kaynak.sinif,
         ogrenciNo: hedef.ogrenciNo ?? kaynak.ogrenciNo,
+        veliTelefon: hedef.veliTelefon ?? kaynak.veliTelefon,
       },
     });
 
@@ -192,6 +195,7 @@ export interface GuncellemeGirdisi {
   adSoyad: string;
   sinif: string | null;
   ogrenciNo: string | null;
+  veliTelefon?: string | null;
 }
 
 /** Ad, sinif ve numara duzeltmesi. Ayni ada sahip baska kayit varsa uyarir. */
@@ -222,6 +226,7 @@ export async function ogrenciGuncelle(girdi: GuncellemeGirdisi): Promise<{ cakis
         normalizedAd,
         sinif: girdi.sinif,
         ogrenciNo: girdi.ogrenciNo,
+        ...(girdi.veliTelefon !== undefined ? { veliTelefon: girdi.veliTelefon } : {}),
       },
     });
 

@@ -33,6 +33,7 @@ export default async function OgrenciDuzenleSayfasi({
       adSoyad: true,
       sinif: true,
       ogrenciNo: true,
+      veliTelefon: true,
       _count: { select: { sonuclar: true } },
     },
   });

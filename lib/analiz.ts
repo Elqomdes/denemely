@@ -659,60 +659,61 @@ export const ogrenciAnalizi = cache((
   });
   if (!ogrenci) return null;
 
-  const [sonuclar, kazanimSatirlari] = await Promise.all([
-    prisma.examResult.findMany({
-      where: { studentId, exam: { sinavTuru } },
-      orderBy: { exam: { tarih: "asc" } },
-      select: {
-        id: true,
-        puan: true,
-        yuzdelikDilim: true,
-        toplamSoru: true,
-        toplamDogru: true,
-        toplamYanlis: true,
-        toplamBos: true,
-        toplamNet: true,
-        genelSira: true,
-        exam: { select: { id: true, ad: true, tarih: true, sinavTuru: true } },
-        dersler: {
+  const sonuclar = await prisma.examResult.findMany({
+    where: { studentId, exam: { sinavTuru } },
+    orderBy: { exam: { tarih: "asc" } },
+    select: {
+      id: true,
+      puan: true,
+      yuzdelikDilim: true,
+      toplamSoru: true,
+      toplamDogru: true,
+      toplamYanlis: true,
+      toplamBos: true,
+      toplamNet: true,
+      genelSira: true,
+      exam: { select: { id: true, ad: true, tarih: true, sinavTuru: true } },
+      dersler: {
+        select: {
+          dersAdi: true,
+          dersGrubu: true,
+          isGrup: true,
+          soru: true,
+          dogru: true,
+          yanlis: true,
+          bos: true,
+          net: true,
+        },
+      },
+    },
+  });
+
+  const denemeIdleri = sonuclar.map((sonuc) => sonuc.exam.id);
+  const sonucIdleri = sonuclar.map((sonuc) => sonuc.id);
+
+  const [kazanimSatirlari, kurumOrtalamalari] = await Promise.all([
+    sonucIdleri.length > 0
+      ? prisma.topicResult.findMany({
+          where: { examResultId: { in: sonucIdleri } },
           select: {
+            examResultId: true,
             dersAdi: true,
             dersGrubu: true,
-            isGrup: true,
+            kazanim: true,
             soru: true,
             dogru: true,
             yanlis: true,
-            bos: true,
-            net: true,
           },
-        },
-      },
-    }),
-    prisma.topicResult.findMany({
-      where: { examResult: { studentId, exam: { sinavTuru } } },
-      select: {
-        examResultId: true,
-        dersAdi: true,
-        dersGrubu: true,
-        kazanim: true,
-        soru: true,
-        dogru: true,
-        yanlis: true,
-      },
-    }),
-  ]);
-
-  const denemeIdleri = sonuclar.map((sonuc) => sonuc.exam.id);
-
-  // Ogrencinin netini kurum ortalamasiyla karsilastirmak icin
-  const kurumOrtalamalari =
+        })
+      : Promise.resolve([]),
     denemeIdleri.length > 0
-      ? await prisma.examResult.groupBy({
+      ? prisma.examResult.groupBy({
           by: ["examId"],
           where: { examId: { in: denemeIdleri } },
           _avg: { toplamNet: true },
         })
-      : [];
+      : Promise.resolve([]),
+  ]);
   const kurumHaritasi = new Map(
     kurumOrtalamalari.map((o) => [o.examId, o._avg.toplamNet ?? null]),
   );
