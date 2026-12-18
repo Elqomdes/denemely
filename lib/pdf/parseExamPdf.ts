@@ -23,7 +23,7 @@ export async function parseExamPdf(
   const kayitli = await eslesenProfil(pages[0]);
   if (kayitli) return profilliAyristir(pages, kayitli);
   if (!openaiAnahtari()) throw new DesteklenmeyenFormatHatasi(dosyaAdi);
-  return (await yeniSablonOgren(pages, dosyaAdi)).parsed;
+  return (await yeniSablonOgren(pages, dosyaAdi, data)).parsed;
 }
 export { ProfilOgrenmeHatasi };
 function gomuluAyristir(format: ExamFormat, pages: PdfPage[]): ParsedExamFile {
