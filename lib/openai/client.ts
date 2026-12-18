@@ -29,6 +29,7 @@ export class OpenAIHatasi extends Error {
 export async function yapilandirilmisYanit<T>(girdi: {
   sistem: string;
   kullanici: string;
+  pdf?: Uint8Array;
   semaAdi: string;
   sema: Record<string, unknown>;
   effort?: "low" | "medium" | "high";
@@ -47,7 +48,13 @@ export async function yapilandirilmisYanit<T>(girdi: {
       reasoning: { effort: girdi.effort ?? "medium" },
       input: [
         { role: "developer", content: girdi.sistem },
-        { role: "user", content: girdi.kullanici },
+        {
+          role: "user",
+          content: girdi.pdf ? [
+            { type: "input_text", text: girdi.kullanici },
+            { type: "input_file", filename: "sonuc.pdf", file_data: `data:application/pdf;base64,${Buffer.from(girdi.pdf).toString("base64")}` },
+          ] : girdi.kullanici,
+        },
       ],
       text: {
         format: {
@@ -75,10 +82,12 @@ export async function yapilandirilmisYanit<T>(girdi: {
 export async function profilUret(girdi: {
   sistem: string;
   kullanici: string;
+  pdf?: Uint8Array;
 }): Promise<FormatProfile> {
   return yapilandirilmisYanit({
     sistem: girdi.sistem,
     kullanici: girdi.kullanici,
+    pdf: girdi.pdf,
     semaAdi: "format_profile",
     sema: FORMAT_PROFILE_JSON_SCHEMA as unknown as Record<string, unknown>,
     effort: "high",
